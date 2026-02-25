@@ -4,27 +4,50 @@ This file gives Claude Code persistent context about this project. Update it as 
 
 ## Project Overview
 
-> Describe your project here. What does it do? Who is it for?
+A validation system for Tableau Report testing tasks in Microsoft Azure DevOps. Automatically validates work items that describe Tableau feature testing (new charts, filter updates, data consistency, etc.) against quality and completeness standards.
+
+The system ensures that:
+- **Test coverage:** All Tableau features (charts, filters, drill-downs, data sources) have clear test cases
+- **Acceptance criteria:** Test scenarios are specific, measurable, and properly documented
+- **Data validation:** Data consistency checks and expected results are clearly defined
+- **Completion criteria:** Pass/fail conditions are unambiguous
+- **Task descriptions:** Clear, specific instructions for testers on what and how to test
+
+Validates tasks in Azure DevOps via API integration and provides feedback/reports to improve testing quality.
 
 ## Tech Stack
 
-> List your languages, frameworks, and key libraries here.
-> Example:
-> - Language: Python 3.12 / Node.js 22 / TypeScript
-> - Framework: FastAPI / Next.js / Express
-> - Database: PostgreSQL / SQLite
-> - Testing: pytest / Jest
+- **Language:** Python 3.11+
+- **Azure DevOps API:** azure-devops-python-api
+- **Validation:** Custom rules engine (could use pydantic for data validation)
+- **API Server:** FastAPI (for webhook/API endpoints if needed)
+- **Testing:** pytest
+- **Task Runner/Scheduler:** APScheduler (if continuous monitoring needed)
 
 ## Project Structure
 
-> Briefly describe the folder layout once it exists.
-> Example:
-> ```
-> src/        # Application source code
-> tests/      # Test files
-> docs/       # Documentation
-> scripts/    # Utility scripts
-> ```
+```
+src/
+  ├── main.py                          # Entry point
+  ├── azure_integration.py             # Azure DevOps API client
+  ├── validators/                      # Tableau-specific validation rules
+  │   ├── __init__.py
+  │   ├── completeness.py              # Check required fields (feature type, test cases, data source)
+  │   ├── test_coverage.py             # Validate test scenarios for charts, filters, drill-downs
+  │   ├── acceptance_criteria.py       # Verify AC are specific, measurable, testable
+  │   ├── data_validation.py           # Check data consistency checks & expected results
+  │   ├── tableau_specifics.py         # Tableau-specific concerns (interactive filters, dashboards, calculations)
+  │   └── description_quality.py       # Grammar, clarity, tester-friendliness
+  ├── rules/                           # Configurable validation rules
+  │   ├── default_rules.yaml           # Rule definitions
+  │   └── tableau_templates.yaml       # Tableau feature templates & expected test patterns
+  └── models.py                        # Data structures for tasks/validation results
+
+tests/                                 # Test files
+docs/                                  # Documentation & Tableau validation examples
+requirements.txt                       # Python dependencies
+.env.example                           # Template for environment variables
+```
 
 ## Development Workflow
 
@@ -37,40 +60,69 @@ This file gives Claude Code persistent context about this project. Update it as 
 
 ```bash
 # Install dependencies
-# e.g. npm install / pip install -r requirements.txt
+pip install -r requirements.txt
 
-# Run in development mode
-# e.g. npm run dev / python main.py
+# Run validation on a single task
+python src/main.py --task-id <ID>
+
+# Run validation on all tasks in a project
+python src/main.py --project <PROJECT_NAME>
 
 # Run tests
-# e.g. npm test / pytest
+pytest
 
-# Build for production
-# e.g. npm run build
+# Run tests with coverage
+pytest --cov=src
+
+# Format code (black)
+black src/ tests/
 ```
 
 ## Code Conventions
 
-> Document any style rules, naming conventions, or patterns Claude should follow.
-> Example:
-> - Use snake_case for Python, camelCase for JavaScript
-> - Prefer functional components in React
-> - All functions must have docstrings / JSDoc comments
+- **Style:** PEP 8 (use `black` for formatting, `flake8` for linting)
+- **Naming:** snake_case for functions and variables, PascalCase for classes
+- **Docstrings:** All functions and classes must have docstrings explaining purpose, parameters, and returns
+- **Type hints:** Use type hints on all function signatures
+- **Imports:** Organize as: stdlib → third-party → local (sorted alphabetically per group)
+- **Error handling:** Explicit exceptions with descriptive messages
+- **Tests:** Write tests for all new validation rules
+- **Comments:** Focus on "why" not "what" — code should be self-documenting
 
 ## Environment Variables
 
-> List required env vars (without values). Keep actual values in `.env` which is gitignored.
-> Example:
-> ```
-> API_KEY=
-> DATABASE_URL=
-> PORT=
-> ```
+Keep these in `.env` (gitignored):
+
+```
+AZURE_DEVOPS_ORG_URL=https://dev.azure.com/your-org
+AZURE_DEVOPS_PROJECT=your-project-name
+AZURE_DEVOPS_PAT=your-personal-access-token
+LOG_LEVEL=INFO
+```
+
+Instructions:
+1. Create `.env` from `.env.example`
+2. Generate PAT in Azure DevOps: User settings → Personal access tokens
+3. Scopes needed: Work Items (Read & Write), Build (Read)
 
 ## Notes for Claude
 
-> Any specific instructions for how Claude should behave in this project.
-> Example:
-> - Always write tests alongside new features
-> - Prefer explicit over implicit
-> - Ask before refactoring existing code
+- **Tests first:** Write pytest tests for every new validator before/alongside implementation
+- **Validation rules:** Each validator class must be independent and composable
+- **Error messages:** Make validation errors user-friendly and actionable (tell users how to fix)
+- **Extensibility:** Design so new rules can be added without modifying existing code
+- **Logging:** Use Python logging module (not print statements)
+- **Azure DevOps API:** Handle rate limiting and authentication errors gracefully
+- **Ask before:** Refactoring existing validation rules or changing the API structure
+
+## Tableau Testing Context
+
+When validating Tableau testing tasks, look for:
+- **Feature Type:** Clear identification (chart, filter, drill-down, calculated field, dashboard, data source, etc.)
+- **Test Scenarios:** Specific test cases covering normal behavior, edge cases, and error conditions
+- **Data Examples:** References to specific data values/ranges being tested
+- **Expected Results:** Clear pass/fail criteria (e.g., "Chart shows X when filter = Y")
+- **Filter Testing:** All filter types covered (single-select, multi-select, date ranges, etc.)
+- **Cross-filter Validation:** Check dashboard interactions are tested
+- **Data Consistency:** Verify tasks mention checking data against source
+- **Performance:** Tasks for large datasets should mention load time expectations
