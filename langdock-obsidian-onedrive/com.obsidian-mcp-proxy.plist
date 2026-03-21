@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Service identity -->
+    <key>Label</key>
+    <string>com.obsidian-mcp-proxy</string>
+
+    <!-- Command to run -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>-c</string>
+        <!--
+            Update the path below to match where you placed start-obsidian-mcp.sh.
+            The script reads OBSIDIAN_VAULT_PATH from the environment (set below).
+        -->
+        <string>exec /usr/local/bin/mcp-proxy --port 8080 -- /usr/local/bin/obsidian-mcp</string>
+    </array>
+
+    <!-- Environment variables -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <!--
+            IMPORTANT: Update this path to your Obsidian vault inside OneDrive.
+            Find it with: ls ~/Library/CloudStorage/OneDrive*
+        -->
+        <key>OBSIDIAN_VAULT_PATH</key>
+        <string>/Users/YOURUSERNAME/Library/CloudStorage/OneDrive-Personal/ObsidianVault</string>
+
+        <key>PATH</key>
+        <string>/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin</string>
+    </dict>
+
+    <!-- Start on login -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- Restart if it crashes -->
+    <key>KeepAlive</key>
+    <true/>
+
+    <!-- Logging -->
+    <key>StandardOutPath</key>
+    <string>/tmp/obsidian-mcp-proxy.stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/obsidian-mcp-proxy.stderr.log</string>
+</dict>
+</plist>
