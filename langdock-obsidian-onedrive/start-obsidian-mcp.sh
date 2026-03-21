@@ -19,7 +19,7 @@ set -euo pipefail
 # Update this to your vault path inside the OneDrive sync folder.
 # macOS example: ~/Library/CloudStorage/OneDrive-Personal/ObsidianVault
 # Windows (WSL): /mnt/c/Users/<you>/OneDrive/ObsidianVault
-export OBSIDIAN_VAULT_PATH="${OBSIDIAN_VAULT_PATH:-$HOME/Library/CloudStorage/OneDrive-Personal/ObsidianVault}"
+export OBSIDIAN_VAULT_PATH="${OBSIDIAN_VAULT_PATH:-$HOME/Library/CloudStorage/OneDrive-Personal/Obsidian/GTD-SecondBrain}"
 
 MCP_PROXY_PORT="${MCP_PROXY_PORT:-8080}"
 
@@ -51,4 +51,4 @@ echo "  cloudflared tunnel --url http://localhost:$MCP_PROXY_PORT"
 echo "  # or: ngrok http $MCP_PROXY_PORT"
 echo ""
 
-exec mcp-proxy --port "$MCP_PROXY_PORT" -- obsidian-mcp
+exec mcp-proxy --port "$MCP_PROXY_PORT" -- env "OBSIDIAN_VAULT_PATH=$OBSIDIAN_VAULT_PATH" obsidian-mcp

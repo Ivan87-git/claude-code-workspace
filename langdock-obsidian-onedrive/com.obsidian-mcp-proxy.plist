@@ -10,27 +10,20 @@
     <!-- Command to run -->
     <key>ProgramArguments</key>
     <array>
-        <string>/bin/bash</string>
-        <string>-c</string>
-        <!--
-            Update the path below to match where you placed start-obsidian-mcp.sh.
-            The script reads OBSIDIAN_VAULT_PATH from the environment (set below).
-        -->
-        <string>exec /usr/local/bin/mcp-proxy --port 8080 -- /usr/local/bin/obsidian-mcp</string>
+        <string>/Users/ivan/.local/bin/mcp-proxy</string>
+        <string>--port</string>
+        <string>8080</string>
+        <string>--</string>
+        <string>/usr/bin/env</string>
+        <string>OBSIDIAN_VAULT_PATH=/Users/ivan/Library/CloudStorage/OneDrive-Personal/Obsidian/GTD-SecondBrain</string>
+        <string>/Users/ivan/.local/bin/obsidian-mcp</string>
     </array>
 
     <!-- Environment variables -->
     <key>EnvironmentVariables</key>
     <dict>
-        <!--
-            IMPORTANT: Update this path to your Obsidian vault inside OneDrive.
-            Find it with: ls ~/Library/CloudStorage/OneDrive*
-        -->
-        <key>OBSIDIAN_VAULT_PATH</key>
-        <string>/Users/YOURUSERNAME/Library/CloudStorage/OneDrive-Personal/ObsidianVault</string>
-
         <key>PATH</key>
-        <string>/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin</string>
+        <string>/Users/ivan/.local/bin:/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin</string>
     </dict>
 
     <!-- Start on login -->
