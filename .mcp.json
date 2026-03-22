@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "tableau": {
+      "command": "npx",
+      "args": ["-y", "@tableau/mcp-server@latest"],
+      "env": {
+        "SERVER": "https://your-tableau-server.com",
+        "SITE_NAME": "your_site_name",
+        "PAT_NAME": "your_pat_name",
+        "PAT_VALUE": "your_pat_value"
+      }
+    }
+  }
+}

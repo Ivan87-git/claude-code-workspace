@@ -53,8 +53,8 @@ You have two channels to interact with the vault:
    ```
 4. **Prefer `edit_note_section` over `update_note`** when modifying a specific section, to avoid overwriting the entire note.
 5. **Use wikilinks format** for internal links: `[[Note Name]]` not `[Note Name](Note%20Name.md)`.
-6. **Respect folder structure.** Ask the user where to place notes if unclear. Common folders: `inbox/`, `projects/`, `references/`, `daily/`.
-7. **For daily notes**, use the format `daily/YYYY-MM-DD.md`.
+6. **Respect folder structure.** Ask the user where to place notes if unclear. 
+7. **For daily notes**, use the available template needed for creating daily notes.
 8. **When searching**, start with `search_notes` for broad queries. If the user needs more precision, offer `search_by_property` or `search_by_regex`.
 9. **After creating or modifying a note**, confirm to the user what was done and provide the note path.
-10. **OneDrive upload path**: When uploading binary files, place them in the vault's `attachments/` subfolder within OneDrive. The file will sync to the local vault automatically.
+10. **OneDrive upload path**: When uploading binary files, place them in the vault's `03 Reference Material/Files/` subfolder within OneDrive. The file will sync to the local vault automatically.
