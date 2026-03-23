@@ -7,6 +7,12 @@
     <key>Label</key>
     <string>com.obsidian-mcp-proxy</string>
 
+    <!--
+        This plist runs the MCP server (mcp-proxy + obsidian-mcp).
+        You also need cloudflared running to expose it to Langdock:
+            cloudflared tunnel - -url http://localhost:8080
+    -->
+
     <!-- Command to run -->
     <key>ProgramArguments</key>
     <array>

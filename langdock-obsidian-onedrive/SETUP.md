@@ -11,7 +11,7 @@ Langdock (cloud)
  |
  |-- [Binary files] --> OneDrive --> vault/attachments/ --> syncs to local disk
  |
- |-- [Note operations] --> SSE/HTTP --> mcp-proxy --> obsidian-mcp --> vault filesystem
+ |-- [Note operations] --> HTTPS (cloudflared) --> mcp-proxy --> obsidian-mcp --> vault filesystem
 ```
 
 Three bridges:
@@ -19,32 +19,40 @@ Three bridges:
 2. **obsidian-mcp + mcp-proxy** — MCP server exposing vault tools over HTTP/SSE
 3. **OneDrive sync** — keeps vault in sync between cloud and local disk
 
+**Cloudflare Tunnel** exposes the local MCP server so Langdock can reach it.
+
 ## Prerequisites
 
 - Obsidian installed with a vault inside your OneDrive sync folder
-- Python 3.10+
+- Python 3.11 (not 3.14 — has compatibility issues)
 - A Langdock account with MCP server support
 - OneDrive integration enabled in Langdock
 
 ## Step 1: Install Dependencies
 
 ```bash
-# Install obsidian-mcp (the MCP server for Obsidian vaults)
-pip install obsidian-mcp
+# Install pipx (if not already installed)
+brew install pipx
 
-# Install mcp-proxy (bridges stdio to HTTP/SSE for Langdock)
-pip install mcp-proxy
-```
+# Install obsidian-mcp (MUST use Python 3.11)
+pipx install obsidian-mcp --python python3.11
 
-Alternative using pipx (isolated environments):
-```bash
-pipx install obsidian-mcp
+# Pin fastmcp to 2.x (3.x has breaking changes)
+pipx runpip obsidian-mcp install 'fastmcp>=2.8.1,<3.0.0'
+
+# Apply compatibility patch (fixes ctx.info() errors)
+./patch-obsidian-mcp.sh
+
+# Install mcp-proxy
 pipx install mcp-proxy
+
+# Install cloudflared
+brew install cloudflared
 ```
 
 ## Step 2: Find Your Vault Path
 
-Your Obsidian vault must be inside the OneDrive sync folder. Find it:
+Your Obsidian vault must be inside the OneDrive sync folder:
 
 ```bash
 # macOS — list OneDrive sync folders
@@ -54,85 +62,45 @@ ls ~/Library/CloudStorage/OneDrive*
 ls ~/Library/CloudStorage/OneDrive-Personal/YourVaultName/.obsidian
 ```
 
-Typical paths:
-- **macOS**: `~/Library/CloudStorage/OneDrive-Personal/ObsidianVault`
-- **Windows**: `C:\Users\<you>\OneDrive\ObsidianVault`
-
 ## Step 3: Test Locally
 
 ```bash
-# Set your vault path and run
-export OBSIDIAN_VAULT_PATH="$HOME/Library/CloudStorage/OneDrive-Personal/ObsidianVault"
-obsidian-mcp
+export OBSIDIAN_VAULT_PATH="$HOME/Library/CloudStorage/OneDrive-Personal/Obsidian/GTD-SecondBrain"
+mcp-proxy --port 8080 -- env "OBSIDIAN_VAULT_PATH=$OBSIDIAN_VAULT_PATH" obsidian-mcp
 ```
 
-This runs in stdio mode. Press Ctrl+C to stop. If it starts without errors, the package works.
-
-## Step 4: Start the MCP Server with HTTP/SSE
-
-Use the provided startup script:
-
+Test in another terminal:
 ```bash
-# Edit the script to set your vault path, then:
-./start-obsidian-mcp.sh
+curl -s -X POST http://localhost:8080/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}'
 ```
 
-Or run directly:
+You should see a JSON response with `"serverInfo":{"name":"obsidian-mcp"}`.
+
+## Step 4: Expose via Cloudflare Tunnel
 
 ```bash
-export OBSIDIAN_VAULT_PATH="$HOME/Library/CloudStorage/OneDrive-Personal/ObsidianVault"
-mcp-proxy --port 8080 -- obsidian-mcp
-```
-
-The SSE endpoint is now available at `http://localhost:8080/sse`.
-
-## Step 5: Expose to the Internet
-
-Langdock is a cloud service, so it needs to reach your local MCP server. Use a tunnel:
-
-### Option A: Cloudflare Tunnel (recommended, free)
-
-```bash
-# Install cloudflared
-brew install cloudflared
-
-# Start the tunnel
 cloudflared tunnel --url http://localhost:8080
 ```
 
-This gives you a URL like `https://abc123.trycloudflare.com`. Your SSE endpoint becomes `https://abc123.trycloudflare.com/sse`.
+This gives you a URL like `https://abc-def-ghi.trycloudflare.com`.
 
-### Option B: ngrok
+> **Note**: Free tunnel URLs change on restart. For a stable URL, set up a
+> [named tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
+> with your own domain.
 
-```bash
-brew install ngrok
-ngrok http 8080
-```
+## Step 5: Connect Langdock to the MCP Server
 
-### Option C: Tailscale Funnel
+1. Go to **Langdock Settings > Integrations > Add Integration**
+2. Select **Connect remote MCP**
+3. Enter Server URL: `https://your-tunnel-url.trycloudflare.com/sse`
+4. Authentication: **None**
+5. Click **Create and connect**
+6. Langdock should discover 27 tools
 
-```bash
-tailscale funnel 8080
-```
-
-> **Note**: Free Cloudflare Tunnel URLs change on restart. For a stable URL, set up a [named tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) with your own domain.
-
-## Step 6: Connect Langdock to the MCP Server
-
-1. Go to **Langdock Settings > Integrations**
-2. Add a new **MCP connection**
-3. Enter the SSE URL from your tunnel: `https://your-tunnel-url/sse`
-4. Test the connection — Langdock should discover tools like `read_note`, `create_note`, `search_notes`, etc.
-5. Enable all discovered tools
-6. Save
-
-## Step 7: Set Up the Obsidian Attachments Folder
-
-1. In your Obsidian vault, create an `attachments/` folder if it doesn't exist
-2. In Obsidian: **Settings > Files & Links > Default location for new attachments**
-3. Set to "In the folder specified below" and enter `attachments`
-
-## Step 8: Create the Langdock Skill
+## Step 6: Create the Langdock Skill
 
 1. In Langdock, go to **Skills > Add Skill**
 2. Choose **Direct Instructions**
@@ -140,64 +108,73 @@ tailscale funnel 8080
 4. **Attach integrations**: both the MCP connection and OneDrive
 5. Save and enable
 
-## Step 9: Verify End-to-End
+## Step 7: Verify End-to-End
 
-Test these in a Langdock chat:
+Test in a Langdock chat:
 
 | Test | What to say | Expected result |
 |------|------------|-----------------|
-| Create note | "Create a note called 'Test Note' in inbox with some test content" | MCP `create_note` is called, note appears in vault |
-| Search | "Search my vault for notes about [topic]" | MCP `search_notes` returns results |
-| Read | "Show me the content of 'Test Note'" | MCP `read_note` returns content |
-| Upload file | "Save this image to my vault" (attach image) | File uploaded to OneDrive vault/attachments/, syncs locally |
-| Upload + note | "Save this PDF and create a note linking to it" | PDF via OneDrive, note via MCP with `![[attachments/file.pdf]]` |
+| List folders | "List all folders in my vault" | Returns vault folder structure |
+| Create note | "Create a note called 'Test Note' in inbox" | Note appears in vault |
+| Search | "Search my vault for notes about [topic]" | Returns matching notes |
+| Read | "Show me the content of 'Test Note'" | Returns note content |
+| Upload file | "Save this image to my vault" (attach image) | File uploaded via OneDrive |
 
-## Step 10: Run as a Persistent Service (Optional)
+## Running as a Persistent Service
 
-To keep the MCP server running across reboots on macOS:
+### MCP Server (launchd)
 
-1. Edit `com.obsidian-mcp-proxy.plist`:
-   - Update `OBSIDIAN_VAULT_PATH` with your actual vault path
-   - Update `YOURUSERNAME` with your macOS username
-   - Verify the paths to `mcp-proxy` and `obsidian-mcp` binaries (`which mcp-proxy`)
+```bash
+cp com.obsidian-mcp-proxy.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.obsidian-mcp-proxy.plist
+```
 
-2. Install the service:
-   ```bash
-   cp com.obsidian-mcp-proxy.plist ~/Library/LaunchAgents/
-   launchctl load ~/Library/LaunchAgents/com.obsidian-mcp-proxy.plist
-   ```
+Verify: `launchctl list | grep obsidian`
 
-3. Check it's running:
-   ```bash
-   launchctl list | grep obsidian
-   curl http://localhost:8080/sse
-   ```
+Stop: `launchctl unload ~/Library/LaunchAgents/com.obsidian-mcp-proxy.plist`
 
-4. To stop:
-   ```bash
-   launchctl unload ~/Library/LaunchAgents/com.obsidian-mcp-proxy.plist
-   ```
+### Cloudflare Tunnel
 
-> Don't forget to also run your tunnel (cloudflared) as a persistent service if you want Langdock access across reboots.
+Run in a separate terminal or as its own launchd service:
+```bash
+cloudflared tunnel --url http://localhost:8080
+```
+
+After restart, update the tunnel URL in Langdock's MCP integration settings.
 
 ## Troubleshooting
 
+### `'str' object has no attribute 'info'` error
+Run `./patch-obsidian-mcp.sh` and restart the server. This fixes a compatibility
+issue between obsidian-mcp and fastmcp 2.8.x.
+
 ### MCP server won't start
-- Check vault path exists: `ls "$OBSIDIAN_VAULT_PATH/.obsidian"`
-- Check dependencies: `pip list | grep -E "obsidian-mcp|mcp-proxy"`
+- Check vault path: `ls "$OBSIDIAN_VAULT_PATH/.obsidian"`
+- Check deps: `pipx list | grep -E "obsidian-mcp|mcp-proxy"`
+- Check fastmcp version: `pipx runpip obsidian-mcp show fastmcp` (must be 2.x, not 3.x)
 - Check logs: `cat /tmp/obsidian-mcp-proxy.stderr.log`
 
-### Langdock can't connect
-- Verify tunnel is running and URL is correct
-- Test locally first: `curl http://localhost:8080/sse`
-- Check firewall isn't blocking the port
+### Langdock says "Failed to update MCP configuration"
+- Make sure cloudflared is running and the URL is correct
+- Use the `/sse` endpoint in the Langdock URL
+- Test the tunnel: `curl https://your-tunnel-url.trycloudflare.com/sse`
 
-### Files uploaded via OneDrive don't appear in vault
-- OneDrive sync can take a few seconds to minutes
-- Check OneDrive sync status in the system tray/menu bar
-- Verify the upload went to the correct folder path in OneDrive
+### Langdock connects but tools fail
+- Check server logs: `cat /tmp/obsidian-mcp-proxy.stderr.log`
+- Make sure `./patch-obsidian-mcp.sh` was run
+- Restart the MCP server after patching
 
-### Tools not showing in Langdock
-- Re-test the MCP connection in Langdock settings
-- Check that the SSE URL ends with `/sse`
-- Restart the MCP server and tunnel
+### Python compatibility
+- obsidian-mcp requires Python 3.11: `pipx install obsidian-mcp --python python3.11`
+- fastmcp must be 2.x: `pipx runpip obsidian-mcp install 'fastmcp>=2.8.1,<3.0.0'`
+- Python 3.14 causes pydantic errors — do not use
+
+## Files in This Directory
+
+| File | Purpose |
+|------|---------|
+| `start-obsidian-mcp.sh` | Startup script for the MCP server |
+| `patch-obsidian-mcp.sh` | Fixes ctx.info() compatibility bug (re-run after upgrades) |
+| `com.obsidian-mcp-proxy.plist` | macOS launchd service for auto-start |
+| `langdock-skill-obsidian-vault-manager.md` | Langdock skill instructions to paste into Langdock |
+| `SETUP.md` | This file |
